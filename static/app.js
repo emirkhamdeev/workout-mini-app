@@ -11,10 +11,19 @@ const tabs = document.querySelectorAll("[data-view]");
 const dateFormat = new Intl.DateTimeFormat("ru-RU", {
   day: "numeric", month: "long", year: "numeric", timeZone: "UTC",
 });
+const monthFormat = new Intl.DateTimeFormat("ru-RU", { month: "long", year: "numeric", timeZone: "UTC" });
+const shortDate = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "short", timeZone: "UTC" });
 const numberFormat = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 });
+const metrics = {
+  weight: { label: "Рабочий вес", unit: "кг", note: "Самый большой вес за день." },
+  reps: { label: "Свой вес", unit: "повт.", note: "Максимум повторений в подходе с собственным весом." },
+};
 let state;
 let profile;
 let recordingId;
+let visibleMonth;
+let selectedDay;
+let chartPoints = [];
 
 function element(tag, value = "", className = "") {
   const node = document.createElement(tag);
@@ -48,7 +57,16 @@ async function request(path, data) {
 }
 
 function formatDate(day) {
-  return dateFormat.format(new Date(day + "T00:00:00Z"));
+  return dateFormat.format(parseDay(day));
+}
+
+function parseDay(day) {
+  return new Date(day + "T00:00:00Z");
+}
+
+function showMonth(day) {
+  visibleMonth = parseDay(day);
+  visibleMonth.setUTCDate(1);
 }
 
 function formatSet(set) {
@@ -62,30 +80,194 @@ function switchView(view) {
     tab.setAttribute("aria-pressed", String(active));
     byId(tab.dataset.view).hidden = !active;
   }
+  if (view === "progress") paintProgress();
+  window.scrollTo(0, 0);
 }
 
 function render() {
-  const planned = byId("planned");
   const completed = byId("completed");
-  const pending = state.workouts.filter((workout) => !workout.completed).reverse();
   const history = state.workouts.filter((workout) => workout.completed);
-  planned.replaceChildren(...pending.map(workoutCard));
   completed.replaceChildren(...history.map(workoutCard));
-  if (!pending.length) {
-    planned.append(element("p", "Выбери дату и упражнения, чтобы запланировать первую тренировку.", "empty"));
-  }
   if (!history.length) {
     completed.append(element("p", "Завершённые тренировки и записанные подходы появятся здесь.", "empty"));
   }
+  byId("today-label").textContent = formatDate(state.today);
+  byId("calendar").hidden = false;
+  renderCalendar();
+  renderPlan();
+  renderProgress();
   createButton.disabled = false;
   demoButton.hidden = state.workouts.some((workout) => workout.demo);
   demoButton.disabled = false;
 }
 
+function renderCalendar() {
+  const statuses = new Map();
+  for (const workout of state.workouts) {
+    const flags = statuses.get(workout.day) ?? { planned: false, done: false };
+    flags[workout.completed ? "done" : "planned"] = true;
+    statuses.set(workout.day, flags);
+  }
+  byId("calendar-month").textContent = monthFormat.format(visibleMonth);
+  const year = visibleMonth.getUTCFullYear();
+  const month = visibleMonth.getUTCMonth();
+  byId("previous-month").disabled = year === 1 && month === 0;
+  byId("next-month").disabled = year === 9999 && month === 11;
+  const leading = (visibleMonth.getUTCDay() + 6) % 7;
+  const cells = Array.from({ length: leading }, () => element("span"));
+  const date = new Date(visibleMonth);
+  while (date.getUTCMonth() === month) {
+    const day = date.toISOString().slice(0, 10);
+    const flags = statuses.get(day);
+    const cell = button(String(date.getUTCDate()), "calendar-day", () => {
+      selectedDay = selectedDay === day ? null : day;
+      renderCalendar();
+      renderPlan();
+      byId("calendar-days").querySelector('[data-day="' + day + '"]').focus();
+    });
+    cell.dataset.day = day;
+    cell.setAttribute("aria-label", formatDate(day) + (flags?.planned ? ", в плане" : "") + (flags?.done ? ", завершено" : ""));
+    cell.setAttribute("aria-pressed", String(selectedDay === day));
+    if (day === state.today) cell.setAttribute("aria-current", "date");
+    const marks = element("span", "", "calendar-marks");
+    marks.setAttribute("aria-hidden", "true");
+    if (flags?.planned) marks.append(element("span", "", "planned-mark"));
+    if (flags?.done) marks.append(element("span", "", "done-mark"));
+    cell.append(marks);
+    cells.push(cell);
+    date.setUTCDate(date.getUTCDate() + 1);
+  }
+  byId("calendar-days").replaceChildren(...cells);
+}
+
+function renderPlan() {
+  const planned = byId("planned");
+  const list = selectedDay
+    ? state.workouts.filter((workout) => workout.day === selectedDay)
+    : state.workouts.filter((workout) => !workout.completed).reverse();
+  byId("plan-filter").textContent = selectedDay ? formatDate(selectedDay) : "Все запланированные";
+  byId("clear-day").hidden = !selectedDay;
+  planned.replaceChildren(...list.map(workoutCard));
+  if (!list.length) {
+    const message = selectedDay ? "На эту дату тренировок пока нет." : "Запланируй первую тренировку.";
+    planned.append(element("p", message, "empty"));
+  }
+}
+
+function moveMonth(offset) {
+  visibleMonth.setUTCMonth(visibleMonth.getUTCMonth() + offset);
+  selectedDay = null;
+  renderCalendar();
+  renderPlan();
+}
+
+function renderProgress() {
+  const select = byId("progress-exercise");
+  const previous = select.value;
+  const progress = state.progress;
+  byId("progress-empty").hidden = progress.length > 0;
+  byId("progress-panel").hidden = !progress.length;
+  select.replaceChildren(...progress.map((item) => {
+    const option = element("option", item.name);
+    option.value = item.name;
+    return option;
+  }));
+  if (progress.some((item) => item.name === previous)) select.value = previous;
+  renderSeries();
+}
+
+function renderSeries() {
+  const item = state.progress.find((entry) => entry.name === byId("progress-exercise").value);
+  if (!item) {
+    chartPoints = [];
+    return;
+  }
+  const select = byId("progress-metric");
+  const previous = select.value;
+  const available = Object.keys(metrics).filter((key) => Object.keys(item[key]).length);
+  select.replaceChildren(...available.map((key) => {
+    const option = element("option", metrics[key].label);
+    option.value = key;
+    return option;
+  }));
+  if (available.includes(previous)) select.value = previous;
+  byId("metric-control").hidden = available.length === 1;
+  const metric = metrics[select.value];
+  chartPoints = Object.entries(item[select.value]);
+  const first = chartPoints[0];
+  const last = chartPoints[chartPoints.length - 1];
+  const best = chartPoints.reduce((maximum, [, value]) => Math.max(maximum, value), 0);
+  const formatted = (value) => numberFormat.format(value) + " " + metric.unit;
+  byId("progress-latest").textContent = formatted(last[1]);
+  byId("progress-best").textContent = formatted(best);
+  byId("metric-note").textContent = metric.note;
+  byId("chart-start").textContent = shortDate.format(parseDay(first[0]));
+  byId("chart-end").textContent = first[0] === last[0] ? "" : shortDate.format(parseDay(last[0]));
+  byId("progress-results").replaceChildren(...chartPoints.slice().reverse().map(([day, value]) => {
+    const row = element("li");
+    row.append(element("span", formatDate(day)), element("strong", formatted(value)));
+    return row;
+  }));
+  paintProgress();
+}
+
+function paintProgress() {
+  const canvas = byId("progress-chart");
+  const width = canvas.clientWidth;
+  const height = canvas.clientHeight;
+  if (!width || !height || !chartPoints.length) return;
+  const ratio = window.devicePixelRatio || 1;
+  canvas.width = width * ratio;
+  canvas.height = height * ratio;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  ctx.scale(ratio, ratio);
+  const low = chartPoints.reduce((min, [, value]) => Math.min(min, value), Infinity);
+  const high = chartPoints.reduce((max, [, value]) => Math.max(max, value), 0);
+  const pad = (high - low || high) * 0.15 || 1;
+  const bottom = Math.max(0, low - pad);
+  const top = high + pad;
+  const first = parseDay(chartPoints[0][0]).getTime();
+  const span = parseDay(chartPoints[chartPoints.length - 1][0]).getTime() - first;
+  const left = 44;
+  const right = width - 12;
+  const y = (value) => 12 + (top - value) / (top - bottom) * (height - 24);
+  ctx.font = "11px system-ui";
+  ctx.fillStyle = "#5f6884";
+  ctx.strokeStyle = "#e0e5f4";
+  for (const value of [top, (top + bottom) / 2, bottom]) {
+    ctx.fillText(numberFormat.format(value), 2, y(value) + 4, left - 6);
+    ctx.beginPath();
+    ctx.moveTo(left, y(value));
+    ctx.lineTo(right, y(value));
+    ctx.stroke();
+  }
+  const coordinates = chartPoints.map(([date, value]) => [
+    span ? left + (parseDay(date).getTime() - first) / span * (right - left) : (left + right) / 2,
+    y(value),
+  ]);
+  ctx.beginPath();
+  coordinates.forEach(([x, value], i) => i ? ctx.lineTo(x, value) : ctx.moveTo(x, value));
+  ctx.strokeStyle = "#414bd0";
+  ctx.lineWidth = 2.5;
+  ctx.lineJoin = "round";
+  ctx.stroke();
+  ctx.fillStyle = "#414bd0";
+  for (const [x, value] of coordinates) {
+    ctx.beginPath();
+    ctx.arc(x, value, 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
 function workoutCard(workout) {
   const card = element("article", "", "card");
-  const date = formatDate(workout.day) + (workout.demo ? " · пример" : "");
-  card.append(element("p", date, "date"), element("h3", workout.name));
+  const heading = element("div", "", "workout-heading");
+  heading.append(
+    element("p", (workout.demo ? "Пример · " : "") + formatDate(workout.day), "date"),
+    element("span", workout.completed ? "Завершено" : "В плане", workout.completed ? "badge done" : "badge"),
+  );
+  card.append(heading, element("h3", workout.name));
   const exercises = element("ul", "", "exercise-list");
   for (const exercise of workout.exercises) {
     const item = element("li");
@@ -97,22 +279,39 @@ function workoutCard(workout) {
     exercises.append(item);
   }
   card.append(exercises);
+  const actions = element("div", "", "card-actions");
   if (!workout.completed && workout.day <= state.today) {
-    card.append(button("Начать тренировку", "primary", () => openRecord(workout)));
+    actions.append(button("Начать тренировку", "primary", () => openRecord(workout)));
   }
+  actions.append(button("Скопировать", "quiet", () => openPlan(workout)));
+  card.append(actions);
   return card;
 }
 
-function openPlan() {
+function openPlan(source = null) {
   planForm.reset();
-  planForm.elements.day.value = state.today;
+  byId("create-title").textContent = source ? "Копия тренировки" : "Новая тренировка";
+  let day = selectedDay ?? state.today;
+  if (source) {
+    day = state.today;
+    if (source.day >= day && source.day < "9999-12-31") {
+      const nextDay = parseDay(source.day);
+      nextDay.setUTCDate(nextDay.getUTCDate() + 1);
+      day = nextDay.toISOString().slice(0, 10);
+    }
+  }
+  planForm.elements.day.value = day;
+  planForm.elements.name.value = source?.name ?? "";
+  const saved = new Set(source?.exercises.map((exercise) => exercise.name));
+  const choices = new Set([...saved, ...state.catalog]);
   planForm.querySelector(".form-error").textContent = "";
-  byId("catalog").replaceChildren(...state.catalog.map((name) => {
+  byId("catalog").replaceChildren(...Array.from(choices, (name) => {
     const label = element("label", "", "option");
     const input = element("input");
     input.type = "checkbox";
     input.name = "exercise";
     input.value = name;
+    input.checked = saved.has(name);
     label.append(input, document.createTextNode(name));
     return label;
   }));
@@ -152,7 +351,8 @@ function openRecord(workout) {
     const group = element("fieldset", "", "exercise-group");
     group.append(element("legend", exercise.name));
     const previous = history
-      .map((item) => item.exercises.find((entry) => entry.name === exercise.name && entry.sets.length))
+      .map((item) => item.exercises.find((entry) =>
+        entry.name.toLocaleLowerCase("ru") === exercise.name.toLocaleLowerCase("ru") && entry.sets.length))
       .find(Boolean);
     if (previous) {
       group.append(element("p", "Прошлый раз: " + previous.sets.map(formatSet).join(" · "), "muted"));
@@ -171,8 +371,13 @@ async function submitForm(form, path, readData, view) {
   error.textContent = "";
   submit.disabled = true;
   try {
-    state = await request(path, readData());
+    const data = readData();
+    state = await request(path, data);
     form.closest("dialog").close();
+    if (view === "plan") {
+      selectedDay = data.day;
+      showMonth(data.day);
+    }
     render();
     switchView(view);
     byId("status").textContent = view === "history" ? "Тренировка сохранена в истории." : "Тренировка добавлена в план.";
@@ -216,14 +421,26 @@ for (const tab of tabs) tab.addEventListener("click", () => switchView(tab.datas
 for (const close of document.querySelectorAll(".close")) {
   close.addEventListener("click", () => close.closest("dialog").close());
 }
-createButton.addEventListener("click", openPlan);
+createButton.addEventListener("click", () => openPlan());
+byId("previous-month").addEventListener("click", () => moveMonth(-1));
+byId("next-month").addEventListener("click", () => moveMonth(1));
+byId("clear-day").addEventListener("click", () => {
+  selectedDay = null;
+  renderCalendar();
+  renderPlan();
+});
+byId("progress-exercise").addEventListener("change", renderSeries);
+byId("progress-metric").addEventListener("change", renderSeries);
+window.addEventListener("resize", paintProgress);
 demoButton.addEventListener("click", async () => {
   demoButton.disabled = true;
   const status = byId("status");
   try {
     state = await request("demo", {});
+    selectedDay = state.today;
+    showMonth(state.today);
     render();
-    status.textContent = "Добавлены две завершённые тренировки и одна на сегодня.";
+    status.textContent = "Пример добавлен. Результаты уже видны в разделе «Прогресс».";
   } catch (error) {
     status.textContent = error.message;
     demoButton.disabled = false;
@@ -240,6 +457,7 @@ async function start() {
       localStorage.setItem("workout-profile", profile);
     }
     state = await request("state");
+    showMonth(state.today);
     render();
     status.textContent = "";
   } catch (error) {

@@ -133,6 +133,24 @@ def list_workouts(db, profile):
     return list(result.values())
 
 
+def exercise_progress(workouts):
+    exercises = {}
+    for workout in reversed(workouts):
+        if not workout["completed"]:
+            continue
+        day = workout["day"]
+        for exercise in workout["exercises"]:
+            if not exercise["sets"]:
+                continue
+            name = exercise["name"]
+            series = exercises.setdefault(name.casefold(), {"name": name, "weight": {}, "reps": {}})
+            for entry in exercise["sets"]:
+                metric, value = ("weight", entry["weight"]) if entry["weight"] > 0 else ("reps", entry["reps"])
+                results = series[metric]
+                results[day] = max(results.get(day, value), value)
+    return list(exercises.values())
+
+
 def require_plan(data):
     day, name, exercises = data.get("day"), data.get("name"), data.get("exercises")
     try:
@@ -183,10 +201,10 @@ def add_demo(db, profile):
     db.execute("BEGIN IMMEDIATE")
     if db.execute("SELECT 1 FROM workouts WHERE profile = ? AND demo = 1", (profile,)).fetchone():
         return
-    for days_ago, name, weight in [(5, "Верх тела", 55), (2, "Верх тела", 60)]:
+    for days_ago, weight, reps in [(20, 50, 4), (13, 55, 5), (7, 52.5, 5), (2, 60, 6)]:
         day = (today() - timedelta(days=days_ago)).isoformat()
-        workout_id = plan_workout(db, profile, day, name, [EXERCISES[1], EXERCISES[6]], demo=True)
-        finish_workout(db, profile, workout_id, [[(weight, 8), (weight, 7)], [(0, 6), (0, 5)]])
+        workout_id = plan_workout(db, profile, day, "Верх тела", [EXERCISES[1], EXERCISES[6]], demo=True)
+        finish_workout(db, profile, workout_id, [[(weight, 8), (weight, 7)], [(0, reps), (0, reps - 1)]])
     plan_workout(db, profile, today().isoformat(), "Верх тела", [EXERCISES[1], EXERCISES[6]], demo=True)
 
 
@@ -259,7 +277,11 @@ class AppHandler(BaseHTTPRequestHandler):
                         "SELECT COUNT(*) FROM workout_exercises WHERE workout_id = ?", (workout_id,)
                     ).fetchone()[0]
                     finish_workout(db, profile, workout_id, require_sets(data, count))
-                result = {"workouts": list_workouts(db, profile), "catalog": EXERCISES, "today": today().isoformat()}
+                workouts = list_workouts(db, profile)
+                result = {
+                    "workouts": workouts, "catalog": EXERCISES, "today": today().isoformat(),
+                    "progress": exercise_progress(workouts),
+                }
             self.send_json(HTTPStatus.OK, result)
         except RequestError as error:
             self.send_json(error.status, {"error": str(error)})
