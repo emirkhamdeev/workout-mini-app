@@ -5,6 +5,9 @@ const planDialog = byId("plan-dialog");
 const recordDialog = byId("record-dialog");
 const planForm = byId("plan-form");
 const recordForm = byId("record-form");
+const exportForm = byId("export-form");
+const exportPreview = byId("export-preview");
+const exportLink = byId("download-export");
 const demoButton = byId("demo");
 const createButton = byId("new-workout");
 const tabs = document.querySelectorAll("[data-view]");
@@ -87,6 +90,7 @@ function switchView(view) {
 function render() {
   const completed = byId("completed");
   const history = state.workouts.filter((workout) => workout.completed);
+  byId("open-export").disabled = !history.length;
   completed.replaceChildren(...history.map(workoutCard));
   if (!history.length) {
     completed.append(element("p", "Завершённые тренировки и записанные подходы появятся здесь.", "empty"));
@@ -233,8 +237,8 @@ function paintProgress() {
   const right = width - 12;
   const y = (value) => 12 + (top - value) / (top - bottom) * (height - 24);
   ctx.font = "11px system-ui";
-  ctx.fillStyle = "#5f6884";
-  ctx.strokeStyle = "#e0e5f4";
+  ctx.fillStyle = "#cecece";
+  ctx.strokeStyle = "#525252";
   for (const value of [top, (top + bottom) / 2, bottom]) {
     ctx.fillText(numberFormat.format(value), 2, y(value) + 4, left - 6);
     ctx.beginPath();
@@ -248,11 +252,11 @@ function paintProgress() {
   ]);
   ctx.beginPath();
   coordinates.forEach(([x, value], i) => i ? ctx.lineTo(x, value) : ctx.moveTo(x, value));
-  ctx.strokeStyle = "#414bd0";
+  ctx.strokeStyle = "#ffffff";
   ctx.lineWidth = 2.5;
   ctx.lineJoin = "round";
   ctx.stroke();
-  ctx.fillStyle = "#414bd0";
+  ctx.fillStyle = "#ffffff";
   for (const [x, value] of coordinates) {
     ctx.beginPath();
     ctx.arc(x, value, 4, 0, Math.PI * 2);
@@ -387,6 +391,68 @@ async function submitForm(form, path, readData, view) {
     submit.disabled = false;
   }
 }
+
+function resetExportPreview() {
+  byId("export-error").textContent = "";
+  byId("export-status").textContent = "";
+  byId("export-result").hidden = true;
+  exportPreview.value = "";
+  exportLink.removeAttribute("href");
+}
+
+byId("open-export").addEventListener("click", () => {
+  exportForm.reset();
+  const recent = state.workouts.find((workout) => workout.completed);
+  exportForm.elements.day.value = recent?.day ?? state.today;
+  resetExportPreview();
+  byId("export-dialog").showModal();
+});
+
+exportForm.addEventListener("change", resetExportPreview);
+exportForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const submit = exportForm.querySelector('[type="submit"]');
+  const day = exportForm.elements.day.value;
+  const period = exportForm.elements.period.value;
+  resetExportPreview();
+  submit.disabled = true;
+  try {
+    const report = await request("export", { day, period });
+    if (day !== exportForm.elements.day.value || period !== exportForm.elements.period.value) return;
+    exportPreview.value = report.markdown;
+    exportLink.href = new URL(report.path, window.location.href).href;
+    exportLink.download = report.filename;
+    byId("export-result").hidden = false;
+  } catch (error) {
+    byId("export-error").textContent = error.message;
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+exportLink.addEventListener("click", (event) => {
+  const app = window.Telegram?.WebApp;
+  if (!app || app.platform === "unknown" || !app.isVersionAtLeast?.("8.0") ||
+      typeof app.downloadFile !== "function" || !exportLink.href.startsWith("https:")) return;
+  try {
+    app.downloadFile({ url: exportLink.href, file_name: exportLink.download });
+    event.preventDefault();
+  } catch {
+    // При ошибке Telegram ссылка остаётся обычной ссылкой на скачивание.
+  }
+});
+
+byId("copy-export").addEventListener("click", async () => {
+  const status = byId("export-status");
+  try {
+    await navigator.clipboard.writeText(exportPreview.value);
+    status.textContent = "Текст скопирован.";
+  } catch {
+    exportPreview.focus();
+    exportPreview.select();
+    status.textContent = "Текст выделен. Скопируй его через меню устройства.";
+  }
+});
 
 planForm.addEventListener("submit", (event) => {
   event.preventDefault();

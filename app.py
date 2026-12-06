@@ -10,6 +10,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from export_md import ExportDownloads, PERIODS, build_report
+
 
 ROOT = Path(__file__).resolve().parent
 MOSCOW = timezone(timedelta(hours=3))
@@ -22,9 +24,12 @@ STATIC = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
     "/style.css": ("style.css", "text/css; charset=utf-8"),
+    "/gym.jpg": ("gym.jpg", "image/jpeg"),
+    "/mentzer-icon.jpg": ("mentzer-icon.jpg", "image/jpeg"),
 }
 PROFILE_PATTERN = re.compile(r"[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}")
 COMPLETE_PATH = re.compile(r"/api/workouts/([1-9][0-9]{0,17})/complete")
+DOWNLOAD_PATH = re.compile(r"/download/([A-Za-z0-9_-]{32})")
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS workouts (
     id INTEGER PRIMARY KEY,
@@ -151,11 +156,19 @@ def exercise_progress(workouts):
     return list(exercises.values())
 
 
+def parse_day(value):
+    if not isinstance(value, str):
+        raise ValueError
+    day = date.fromisoformat(value)
+    if day.isoformat() != value:
+        raise ValueError
+    return day
+
+
 def require_plan(data):
     day, name, exercises = data.get("day"), data.get("name"), data.get("exercises")
     try:
-        if not isinstance(day, str) or date.fromisoformat(day).isoformat() != day:
-            raise ValueError
+        parse_day(day)
         if not isinstance(name, str) or not 1 <= len(name.strip()) <= 60:
             raise ValueError
         if not isinstance(exercises, list) or not 1 <= len(exercises) <= 10:
@@ -209,14 +222,17 @@ def add_demo(db, profile):
 
 
 class AppHandler(BaseHTTPRequestHandler):
-    def send_data(self, status, content_type, body):
+    def send_data(self, status, content_type, body, headers=()):
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
+        for name, value in headers:
+            self.send_header(name, value)
         self.end_headers()
-        self.wfile.write(body)
+        if self.command != "HEAD":
+            self.wfile.write(body)
 
     def send_json(self, status, data):
         body = json.dumps(data, ensure_ascii=False).encode("utf-8")
@@ -224,14 +240,53 @@ class AppHandler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlsplit(self.path).path
+        download = DOWNLOAD_PATH.fullmatch(path)
         if path in STATIC:
             name, content_type = STATIC[path]
             self.send_data(HTTPStatus.OK, content_type, (ROOT / "static" / name).read_bytes())
+        elif download:
+            self.send_export(download[1])
         else:
             self.handle_api("GET", path)
 
+    def do_HEAD(self):
+        self.do_GET()
+
     def do_POST(self):
         self.handle_api("POST", urlsplit(self.path).path)
+
+    def log_request(self, code="-", size="-"):
+        if self.path.startswith("/download/"):
+            self.log_message("%s /download/… %s", self.command, code)
+        else:
+            super().log_request(code, size)
+
+    def send_export(self, token):
+        report = self.server.downloads.get(token)
+        if report is None:
+            self.send_json(HTTPStatus.NOT_FOUND, {"error": "Ссылка истекла. Подготовь отчёт заново."})
+            return
+        filename, content = report
+        self.send_data(HTTPStatus.OK, "text/markdown; charset=utf-8", content.encode("utf-8"), (
+            ("Content-Disposition", f'attachment; filename="{filename}"'),
+            ("Access-Control-Allow-Origin", "https://web.telegram.org"),
+        ))
+
+    def prepare_export(self, profile, data):
+        period = data.get("period")
+        try:
+            if not isinstance(period, str) or period not in PERIODS:
+                raise ValueError
+            day = parse_day(data.get("day"))
+        except ValueError:
+            raise RequestError(HTTPStatus.BAD_REQUEST, "Выбери дату и период отчёта.")
+        with closing(connect(self.server.database)) as db:
+            report = build_report(list_workouts(db, profile), period, day)
+        if report is None:
+            raise RequestError(HTTPStatus.NOT_FOUND, "За этот период нет завершённых тренировок.")
+        filename, content = report
+        token = self.server.downloads.add(filename, content)
+        self.send_json(HTTPStatus.OK, {"filename": filename, "markdown": content, "path": "download/" + token})
 
     def read_json(self):
         if self.headers.get_content_type() != "application/json":
@@ -249,7 +304,7 @@ class AppHandler(BaseHTTPRequestHandler):
 
     def handle_api(self, method, path):
         completion = COMPLETE_PATH.fullmatch(path)
-        known_path = path in ("/api/state", "/api/workouts", "/api/demo") or completion
+        known_path = path in ("/api/state", "/api/workouts", "/api/demo", "/api/export") or completion
         try:
             if not known_path:
                 raise RequestError(HTTPStatus.NOT_FOUND, "Страница не найдена.")
@@ -259,6 +314,9 @@ class AppHandler(BaseHTTPRequestHandler):
             if not PROFILE_PATTERN.fullmatch(profile):
                 raise RequestError(HTTPStatus.BAD_REQUEST, "Не удалось открыть хранилище тренировок.")
             data = self.read_json() if method == "POST" else {}
+            if path == "/api/export":
+                self.prepare_export(profile, data)
+                return
             with closing(connect(self.server.database)) as db, db:
                 if path == "/api/workouts":
                     plan_workout(db, profile, *require_plan(data))
@@ -296,6 +354,7 @@ def main():
         db.executescript(SCHEMA)
     with ThreadingHTTPServer(("127.0.0.1", args.port), AppHandler) as server:
         server.database = args.db
+        server.downloads = ExportDownloads()
         print(f"Дневник тренировок: http://127.0.0.1:{server.server_port}", flush=True)
         try:
             server.serve_forever()
