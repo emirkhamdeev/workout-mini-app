@@ -20,7 +20,7 @@ body::before {
   z-index: -1;
   inset: -10px;
   pointer-events: none;
-  background: #666 url("./gym.jpg") 52% center / cover no-repeat;
+  background: #8c8c8c url("./gym.jpg") 52% center / cover no-repeat;
   background-blend-mode: multiply;
   filter: blur(2px);
 }
@@ -43,7 +43,8 @@ h3 { font-size: 1.1rem; letter-spacing: -.025em; }
   padding: clamp(12px, 4vw, 26px);
   border: 1px solid var(--line);
   border-top: 5px solid var(--ink);
-  background: #080808ee;
+  background: #515151 url("./gym.jpg") center 55% / cover no-repeat;
+  background-blend-mode: multiply;
 }
 .masthead-title { min-width: 0; }
 .masthead-icon {
