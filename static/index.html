@@ -48,6 +48,37 @@
       </div>
       <div id="planned" class="cards"></div>
     </section>
+    <section id="builder" aria-labelledby="create-title" hidden>
+      <div class="section-head"><h2 id="create-title">Конструктор</h2></div>
+      <form id="plan-form" class="builder-form">
+        <div class="card builder-details">
+          <label>Название тренировки<input name="name" maxlength="60" placeholder="Например, верх тела" required></label>
+          <label>Дата<input name="day" type="date" required></label>
+        </div>
+        <div class="card">
+          <div class="section-head builder-selected-heading">
+            <h3>В тренировке</h3>
+            <p id="exercise-count" class="muted" aria-live="polite"></p>
+          </div>
+          <p id="selected-empty" class="muted">Добавь упражнения из базы или впиши свои.</p>
+          <ol id="selected-exercises" class="selected-exercises"></ol>
+          <label class="builder-custom">Своё упражнение
+            <input id="custom-exercise" maxlength="60" placeholder="Название упражнения" autocomplete="off">
+          </label>
+          <button id="add-custom" type="button" class="quiet" disabled>＋ Добавить своё</button>
+          <p id="exercise-error" class="form-error" role="alert"></p>
+        </div>
+        <div class="card">
+          <h3>База упражнений</h3>
+          <label class="builder-search">Поиск по базе
+            <input id="exercise-search" type="search" placeholder="Например, жим или спина" autocomplete="off">
+          </label>
+          <div id="catalog" class="catalog"></div>
+        </div>
+        <p id="plan-error" class="form-error" role="alert" data-save-error></p>
+        <button id="save-workout" class="primary" type="submit" disabled>Сохранить в план</button>
+      </form>
+    </section>
     <section id="history" aria-labelledby="history-title" hidden>
       <div class="section-head">
         <h2 id="history-title">Завершённые</h2>
@@ -78,27 +109,10 @@
   </main>
   <nav aria-label="Разделы дневника">
     <button type="button" data-view="plan" aria-pressed="true">План</button>
+    <button type="button" data-view="builder" aria-pressed="false">Конструктор</button>
     <button type="button" data-view="history" aria-pressed="false">История</button>
     <button type="button" data-view="progress" aria-pressed="false">Прогресс</button>
   </nav>
-
-  <dialog id="plan-dialog" aria-labelledby="create-title">
-    <form id="plan-form">
-      <div class="dialog-head">
-        <h2 id="create-title">Новая тренировка</h2>
-        <button type="button" class="quiet close" aria-label="Закрыть">×</button>
-      </div>
-      <label>Название<input name="name" maxlength="60" placeholder="Например, верх тела" required></label>
-      <label>Дата<input name="day" type="date" required></label>
-      <fieldset>
-        <legend>Упражнения</legend>
-        <div id="catalog" class="catalog"></div>
-      </fieldset>
-      <label>Своё упражнение<input name="custom" maxlength="60" placeholder="Название упражнения"></label>
-      <p class="form-error" role="alert"></p>
-      <button class="primary" type="submit">Сохранить в план</button>
-    </form>
-  </dialog>
 
   <dialog id="export-dialog" aria-labelledby="export-title">
     <form id="export-form">

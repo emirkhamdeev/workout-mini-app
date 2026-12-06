@@ -1,9 +1,10 @@
 "use strict";
 
 const byId = (id) => document.getElementById(id);
-const planDialog = byId("plan-dialog");
 const recordDialog = byId("record-dialog");
 const planForm = byId("plan-form");
+const exerciseSearch = byId("exercise-search");
+const customExercise = byId("custom-exercise");
 const recordForm = byId("record-form");
 const exportForm = byId("export-form");
 const exportPreview = byId("export-preview");
@@ -27,6 +28,7 @@ let recordingId;
 let visibleMonth;
 let selectedDay;
 let chartPoints = [];
+let selectedExercises = [];
 
 function element(tag, value = "", className = "") {
   const node = document.createElement(tag);
@@ -83,6 +85,7 @@ function switchView(view) {
     tab.setAttribute("aria-pressed", String(active));
     byId(tab.dataset.view).hidden = !active;
   }
+  if (view === "builder" && state) renderCatalog();
   if (view === "progress") paintProgress();
   window.scrollTo(0, 0);
 }
@@ -101,6 +104,10 @@ function render() {
   renderPlan();
   renderProgress();
   createButton.disabled = false;
+  byId("save-workout").disabled = false;
+  byId("add-custom").disabled = false;
+  if (!planForm.elements.day.value) planForm.elements.day.value = state.today;
+  renderCatalog();
   demoButton.hidden = state.workouts.some((workout) => workout.demo);
   demoButton.disabled = false;
 }
@@ -292,9 +299,17 @@ function workoutCard(workout) {
   return card;
 }
 
-function openPlan(source = null) {
+function resetPlan(day, source = null) {
   planForm.reset();
-  byId("create-title").textContent = source ? "Копия тренировки" : "Новая тренировка";
+  byId("create-title").textContent = source ? "Копия тренировки" : "Конструктор";
+  planForm.elements.day.value = day;
+  planForm.elements.name.value = source?.name ?? "";
+  selectedExercises = source?.exercises.map((exercise) => exercise.name) ?? [];
+  byId("plan-error").textContent = "";
+  byId("exercise-error").textContent = "";
+}
+
+function openPlan(source = null) {
   let day = selectedDay ?? state.today;
   if (source) {
     day = state.today;
@@ -304,22 +319,127 @@ function openPlan(source = null) {
       day = nextDay.toISOString().slice(0, 10);
     }
   }
-  planForm.elements.day.value = day;
-  planForm.elements.name.value = source?.name ?? "";
-  const saved = new Set(source?.exercises.map((exercise) => exercise.name));
-  const choices = new Set([...saved, ...state.catalog]);
-  planForm.querySelector(".form-error").textContent = "";
-  byId("catalog").replaceChildren(...Array.from(choices, (name) => {
-    const label = element("label", "", "option");
-    const input = element("input");
-    input.type = "checkbox";
-    input.name = "exercise";
-    input.value = name;
-    input.checked = saved.has(name);
-    label.append(input, document.createTextNode(name));
-    return label;
+  resetPlan(day, source);
+  switchView("builder");
+}
+
+function exerciseKey(name) {
+  return name.trim().toLocaleLowerCase("ru");
+}
+
+function renderCatalog() {
+  const groups = Object.entries(state.catalog_groups);
+  const known = new Set(state.catalog.map(exerciseKey));
+  const custom = [];
+  for (const workout of state.workouts) {
+    for (const { name } of workout.exercises) {
+      const key = exerciseKey(name);
+      if (known.has(key)) continue;
+      known.add(key);
+      custom.push(name);
+    }
+  }
+  if (custom.length) groups.push(["Мои упражнения", custom]);
+  const query = exerciseKey(exerciseSearch.value).replaceAll("ё", "е");
+  const matches = (name) => exerciseKey(name).replaceAll("ё", "е").includes(query);
+  const catalog = byId("catalog");
+  const previouslyOpen = new Set(
+    Array.from(catalog.querySelectorAll("details[open]"), (group) => group.dataset.group),
+  );
+  const blocks = [];
+  for (const [group, exercises] of groups) {
+    const filtered = matches(group) ? exercises : exercises.filter(matches);
+    if (!filtered.length) continue;
+    const details = element("details", "", "catalog-group");
+    details.dataset.group = group;
+    details.open = Boolean(query) || previouslyOpen.has(group);
+    details.append(element("summary", group + " · " + filtered.length));
+    const list = element("div", "", "catalog-items");
+    for (const name of filtered) {
+      const option = button("", "catalog-choice", () => toggleExercise(name));
+      option.dataset.exercise = name;
+      option.append(element("span", name), element("span", "", "choice-mark"));
+      option.lastElementChild.setAttribute("aria-hidden", "true");
+      list.append(option);
+    }
+    details.append(list);
+    blocks.push(details);
+  }
+  if (!blocks.length) blocks.push(element("p", "Подходящих упражнений нет. Можно добавить своё.", "muted"));
+  catalog.replaceChildren(...blocks);
+  renderSelection();
+}
+
+function renderSelection() {
+  const active = new Set(selectedExercises.map(exerciseKey));
+  for (const option of byId("catalog").querySelectorAll("[data-exercise]")) {
+    const selected = active.has(exerciseKey(option.dataset.exercise));
+    option.setAttribute("aria-pressed", String(selected));
+    option.lastElementChild.textContent = selected ? "✓" : "+";
+  }
+  byId("exercise-count").textContent = selectedExercises.length + " / " + state.exercise_limit;
+  byId("selected-empty").hidden = selectedExercises.length > 0;
+  const selected = byId("selected-exercises");
+  selected.replaceChildren(...selectedExercises.map((name, i) => {
+    const row = element("li");
+    row.append(element("span", name));
+    const controls = element("div", "", "exercise-order");
+    for (const [offset, label, symbol] of [[-1, "Выше", "↑"], [1, "Ниже", "↓"]]) {
+      const target = i + offset;
+      const move = button(symbol, "quiet", () => {
+        [selectedExercises[i], selectedExercises[target]] = [selectedExercises[target], selectedExercises[i]];
+        renderSelection();
+        const next = selected.children[target].querySelectorAll("button");
+        const preferred = offset < 0 ? 0 : 1;
+        (next[preferred].disabled ? next[1 - preferred] : next[preferred]).focus();
+      });
+      move.setAttribute("aria-label", label + ": " + name);
+      move.disabled = target < 0 || target >= selectedExercises.length;
+      controls.append(move);
+    }
+    const remove = button("×", "quiet", () => {
+      toggleExercise(name);
+      const next = selected.children[Math.min(i, selected.children.length - 1)];
+      if (next) next.querySelector('[data-remove]').focus();
+      else customExercise.focus();
+    });
+    remove.dataset.remove = "";
+    remove.setAttribute("aria-label", "Убрать: " + name);
+    controls.append(remove);
+    row.append(controls);
+    return row;
   }));
-  planDialog.showModal();
+}
+
+function toggleExercise(name) {
+  const error = byId("exercise-error");
+  error.textContent = "";
+  const index = selectedExercises.findIndex((entry) => exerciseKey(entry) === exerciseKey(name));
+  if (index >= 0) {
+    selectedExercises.splice(index, 1);
+  } else {
+    if (selectedExercises.length >= state.exercise_limit) {
+      error.textContent = "В одну тренировку можно добавить до " + state.exercise_limit + " упражнений.";
+      return false;
+    }
+    selectedExercises.push(name);
+  }
+  renderSelection();
+  return true;
+}
+
+function addCustomExercise() {
+  if (!state) return;
+  const name = customExercise.value.trim();
+  const error = byId("exercise-error");
+  if (!name || name.length > 60) {
+    error.textContent = "Введи название своего упражнения длиной до 60 символов.";
+  } else if (selectedExercises.some((exercise) => exerciseKey(exercise) === exerciseKey(name))) {
+    error.textContent = "Это упражнение уже в тренировке.";
+  } else if (toggleExercise(name)) {
+    customExercise.value = "";
+    customExercise.focus();
+  }
 }
 
 function addSet(group, addButton) {
@@ -371,16 +491,17 @@ function openRecord(workout) {
 
 async function submitForm(form, path, readData, view) {
   const submit = form.querySelector('[type="submit"]');
-  const error = form.querySelector(".form-error");
+  const error = form.querySelector('[data-save-error]') ?? form.querySelector(".form-error");
   error.textContent = "";
   submit.disabled = true;
   try {
     const data = readData();
     state = await request(path, data);
-    form.closest("dialog").close();
+    form.closest("dialog")?.close();
     if (view === "plan") {
       selectedDay = data.day;
       showMonth(data.day);
+      resetPlan(data.day);
     }
     render();
     switchView(view);
@@ -456,13 +577,29 @@ byId("copy-export").addEventListener("click", async () => {
 
 planForm.addEventListener("submit", (event) => {
   event.preventDefault();
+  if (!state) return;
   submitForm(planForm, "workouts", () => {
     const data = new FormData(planForm);
-    const exercises = data.getAll("exercise");
-    if (data.get("custom").trim()) exercises.push(data.get("custom").trim());
+    const exercises = selectedExercises.slice();
+    const draft = customExercise.value.trim();
+    if (draft && !exercises.some((name) => exerciseKey(name) === exerciseKey(draft))) {
+      if (exercises.length >= state.exercise_limit) throw new Error("Убери одно упражнение, чтобы добавить своё.");
+      exercises.push(draft);
+    }
     if (!exercises.length) throw new Error("Выбери хотя бы одно упражнение.");
     return { day: data.get("day"), name: data.get("name"), exercises };
   }, "plan");
+});
+
+byId("add-custom").addEventListener("click", addCustomExercise);
+customExercise.addEventListener("keydown", (event) => {
+  if (event.key !== "Enter" || event.isComposing) return;
+  event.preventDefault();
+  addCustomExercise();
+});
+exerciseSearch.addEventListener("input", () => { if (state) renderCatalog(); });
+exerciseSearch.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && !event.isComposing) event.preventDefault();
 });
 
 recordForm.addEventListener("submit", (event) => {

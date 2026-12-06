@@ -15,11 +15,46 @@ from export_md import ExportDownloads, PERIODS, build_report
 
 ROOT = Path(__file__).resolve().parent
 MOSCOW = timezone(timedelta(hours=3))
-EXERCISES = (
-    "Приседания со штангой", "Жим штанги лёжа", "Становая тяга",
-    "Жим гантелей сидя", "Тяга гантели в наклоне", "Сгибание рук с гантелями",
-    "Подтягивания", "Отжимания", "Выпады", "Подъём на носки",
-)
+EXERCISE_GROUPS = {
+    "Грудь": (
+        "Жим штанги лёжа", "Жим гантелей лёжа", "Жим гантелей на наклонной скамье",
+        "Сведение рук в кроссовере", "Разведение гантелей лёжа",
+        "Жим в тренажёре на грудь", "Отжимания",
+    ),
+    "Спина": (
+        "Подтягивания", "Подтягивания обратным хватом", "Тяга верхнего блока",
+        "Тяга горизонтального блока", "Тяга штанги в наклоне", "Тяга гантели в наклоне",
+        "Тяга Т-грифа", "Становая тяга", "Гиперэкстензия",
+    ),
+    "Ноги и ягодицы": (
+        "Приседания со штангой", "Приседания с гантелью", "Жим ногами",
+        "Гакк-приседания", "Выпады", "Болгарские сплит-приседания",
+        "Румынская тяга", "Ягодичный мост", "Разгибание ног в тренажёре",
+        "Сгибание ног в тренажёре", "Подъём на носки", "Подъём на носки сидя",
+    ),
+    "Плечи": (
+        "Жим гантелей сидя", "Жим штанги стоя", "Жим Арнольда",
+        "Подъём гантелей через стороны", "Подъём гантелей перед собой",
+        "Разведение гантелей в наклоне", "Тяга каната к лицу",
+    ),
+    "Бицепс": (
+        "Сгибание рук с гантелями", "Сгибание рук со штангой", "Молотковые сгибания",
+        "Сгибание рук на скамье Скотта", "Сгибание рук на нижнем блоке",
+        "Концентрированное сгибание руки",
+    ),
+    "Трицепс": (
+        "Разгибание рук на верхнем блоке", "Разгибание рук с канатом",
+        "Французский жим лёжа", "Разгибание гантели из-за головы",
+        "Жим штанги узким хватом", "Отжимания на брусьях",
+    ),
+    "Пресс и корпус": (
+        "Скручивания", "Обратные скручивания", "Подъём коленей в висе",
+        "Подъём ног в висе", "Скручивания на верхнем блоке", "Ролик для пресса",
+        "Боковые наклоны с гантелью",
+    ),
+}
+EXERCISES = tuple(name for group in EXERCISE_GROUPS.values() for name in group)
+WORKOUT_EXERCISE_LIMIT = 20
 STATIC = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
@@ -171,7 +206,7 @@ def require_plan(data):
         parse_day(day)
         if not isinstance(name, str) or not 1 <= len(name.strip()) <= 60:
             raise ValueError
-        if not isinstance(exercises, list) or not 1 <= len(exercises) <= 10:
+        if not isinstance(exercises, list) or not 1 <= len(exercises) <= WORKOUT_EXERCISE_LIMIT:
             raise ValueError
         if any(not isinstance(item, str) or not 1 <= len(item.strip()) <= 60 for item in exercises):
             raise ValueError
@@ -181,7 +216,8 @@ def require_plan(data):
     except ValueError:
         raise RequestError(
             HTTPStatus.BAD_REQUEST,
-            "Укажи дату, название и от 1 до 10 разных упражнений. Максимум 60 символов в названии.",
+            f"Укажи дату, название и от 1 до {WORKOUT_EXERCISE_LIMIT} разных упражнений. "
+            "Максимум 60 символов в названии.",
         )
     return day, name.strip(), cleaned
 
@@ -214,11 +250,12 @@ def add_demo(db, profile):
     db.execute("BEGIN IMMEDIATE")
     if db.execute("SELECT 1 FROM workouts WHERE profile = ? AND demo = 1", (profile,)).fetchone():
         return
+    demo_exercises = ["Жим штанги лёжа", "Подтягивания"]
     for days_ago, weight, reps in [(20, 50, 4), (13, 55, 5), (7, 52.5, 5), (2, 60, 6)]:
         day = (today() - timedelta(days=days_ago)).isoformat()
-        workout_id = plan_workout(db, profile, day, "Верх тела", [EXERCISES[1], EXERCISES[6]], demo=True)
+        workout_id = plan_workout(db, profile, day, "Верх тела", demo_exercises, demo=True)
         finish_workout(db, profile, workout_id, [[(weight, 8), (weight, 7)], [(0, reps), (0, reps - 1)]])
-    plan_workout(db, profile, today().isoformat(), "Верх тела", [EXERCISES[1], EXERCISES[6]], demo=True)
+    plan_workout(db, profile, today().isoformat(), "Верх тела", demo_exercises, demo=True)
 
 
 class AppHandler(BaseHTTPRequestHandler):
@@ -338,6 +375,7 @@ class AppHandler(BaseHTTPRequestHandler):
                 workouts = list_workouts(db, profile)
                 result = {
                     "workouts": workouts, "catalog": EXERCISES, "today": today().isoformat(),
+                    "catalog_groups": EXERCISE_GROUPS, "exercise_limit": WORKOUT_EXERCISE_LIMIT,
                     "progress": exercise_progress(workouts),
                 }
             self.send_json(HTTPStatus.OK, result)
