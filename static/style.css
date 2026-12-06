@@ -1,0 +1,80 @@
+:root {
+  color-scheme: dark;
+  --bg: #131711;
+  --surface: #1d241b;
+  --line: #364332;
+  --text: #f3f5e9;
+  --muted: #b7c1af;
+  --accent: #d7f284;
+  font-family: system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+[hidden] { display: none !important; }
+main { width: min(100% - 32px, 660px); margin: 0 auto; padding: 38px 0 52px; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: clamp(2.5rem, 8vw, 4.4rem); line-height: .96; letter-spacing: -.075em; }
+h2 { font-size: 1.28rem; letter-spacing: -.025em; }
+h3 { overflow-wrap: anywhere; font-size: 1.16rem; }
+.masthead { display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: end; }
+.mark { grid-column: 1 / -1; display: flex; align-items: center; gap: 3px; height: 23px; }
+.mark span { width: 5px; height: 14px; border-radius: 2px; background: var(--accent); }
+.mark span:nth-child(2), .mark span:nth-child(3) { height: 23px; }
+nav { display: flex; gap: 4px; background: var(--surface); padding: 4px; border: 1px solid var(--line); border-radius: 13px; margin: 24px 0; }
+nav button { flex: 1; background: transparent; color: var(--muted); }
+nav button[aria-pressed="true"] { background: #394631; color: var(--text); }
+button, input { font: inherit; }
+button { min-height: 42px; padding: 9px 13px; border: 1px solid transparent; border-radius: 9px; font-size: .88rem; font-weight: 650; cursor: pointer; }
+button:disabled { opacity: .5; cursor: default; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.primary { color: #17200c; background: var(--accent); }
+.quiet { color: var(--text); background: transparent; border-color: var(--line); }
+.quiet:not(:disabled):hover { background: var(--surface); }
+.section-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.cards { display: grid; gap: 10px; }
+.card, .empty { border: 1px solid var(--line); border-radius: 14px; padding: 15px; }
+.card { background: var(--surface); }
+.empty { color: var(--muted); border-style: dashed; }
+.card .primary { margin-top: 12px; }
+.date { color: var(--accent); font-size: .84rem; margin-bottom: 5px; }
+.exercise-list { list-style: none; padding: 0; margin: 10px 0 0; }
+.exercise-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 7px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.muted, #status { color: var(--muted); font-size: .87rem; }
+#status:not(:empty) { margin-top: 14px; }
+
+dialog {
+  width: min(100% - 24px, 540px);
+  max-height: 88vh;
+  max-height: 88dvh;
+  padding: 18px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 15px;
+}
+dialog::backdrop { background: #090c08c4; }
+dialog form, #record-exercises { display: grid; gap: 12px; }
+.dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.dialog-head h2 { overflow-wrap: anywhere; }
+.close { font-size: 1.2rem; }
+label { display: grid; gap: 5px; font-size: .9rem; }
+input:not([type="checkbox"]) { min-height: 40px; min-width: 0; width: 100%; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 8px 10px; }
+input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent); }
+fieldset { min-width: 0; margin: 0; border: 1px solid var(--line); border-radius: 9px; padding: 9px; }
+legend { padding: 0 4px; overflow-wrap: anywhere; font-size: .93rem; }
+.catalog { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 3px 8px; }
+.option { display: flex; align-items: center; min-height: 32px; }
+.exercise-group { display: grid; gap: 8px; }
+.exercise-group > button { justify-self: start; }
+.set-row { display: grid; grid-template-columns: auto 1fr 1fr; gap: 8px; align-items: end; }
+.set-number { padding: 10px 1px; }
+.form-error { color: #ffd1c2; }
+.form-error:empty { display: none; }
+@media (max-width: 430px) {
+  main { padding-top: 24px; }
+  .masthead { gap: 8px; }
+  .masthead .quiet { grid-column: 1 / -1; justify-self: start; margin-top: 5px; }
+}
