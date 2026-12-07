@@ -1,18 +1,22 @@
 <!doctype html>
 <html lang="ru">
 <head>
+  <!-- Задаём UTF-8 для кириллицы и ширину области просмотра по ширине экрана. viewport-fit позволяет CSS учитывать безопасные отступы устройства. -->
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- Цвет темы и заголовок использует браузер. Ссылки ниже задают иконки для вкладки и домашнего экрана. -->
   <meta name="theme-color" content="#0a0a0a">
   <title>Дневник тренировок</title>
   <link rel="icon" href="./mentzer-icon.jpg" type="image/jpeg">
   <link rel="apple-touch-icon" href="./mentzer-icon.jpg">
+  <!-- Подключаем стили, асинхронно загружаем SDK Telegram и запускаем app.js после разбора HTML через defer. -->
   <link rel="stylesheet" href="./style.css">
   <script id="telegram-sdk" async src="https://telegram.org/js/telegram-web-app.js"></script>
   <script defer src="./app.js"></script>
 </head>
 <body>
   <main>
+    <!-- Шапка показывает название, дату из ответа сервера и портрет. Кнопка демоданных начинает работать после загрузки состояния. -->
     <header class="masthead">
       <div class="masthead-title">
         <p id="today-label" class="today-label"></p>
@@ -21,13 +25,16 @@
       <img class="masthead-icon" src="./mentzer-icon.jpg" alt="Майк Ментцер" width="384" height="384">
       <button id="demo" class="quiet" type="button" disabled>Загрузить пример</button>
     </header>
+    <!-- Строка для сообщений о загрузке, сохранении и ошибках. aria-live позволяет озвучивать изменения без перевода фокуса. -->
     <p id="status" role="status" aria-live="polite"></p>
 
+    <!-- Начальный экран плана. Кнопка открывает конструктор, а календарь и карточки заполняются JavaScript. -->
     <section id="plan" aria-labelledby="plan-title">
       <div class="section-head">
         <h2 id="plan-title">План</h2>
         <button id="new-workout" class="primary" type="button" disabled>＋ Запланировать</button>
       </div>
+      <!-- Календарь скрыт до загрузки. Верхняя строка содержит подпись месяца и кнопки перелистывания. -->
       <div id="calendar" class="calendar" hidden>
         <div class="calendar-head">
           <h3 id="calendar-month" aria-live="polite"></h3>
@@ -36,25 +43,30 @@
             <button id="next-month" type="button" class="quiet" aria-label="Следующий месяц">›</button>
           </div>
         </div>
+        <!-- Подписи дней недели статичны, а кнопки чисел JavaScript вставляет в calendar-days. Легенда объясняет метки на датах. -->
         <div class="calendar-grid weekdays" aria-hidden="true">
           <span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span>
         </div>
         <div id="calendar-days" class="calendar-grid" role="group" aria-label="Дни месяца"></div>
         <div class="calendar-key"><span class="planned-key">В плане</span><span class="done-key">Завершено</span></div>
       </div>
+      <!-- Заголовок отражает фильтр по дате. Под ним размещаются карточки, а кнопка «Все даты» появляется при выборе дня. -->
       <div class="section-head date-filter">
         <h3 id="plan-filter">Все запланированные</h3>
         <button id="clear-day" class="quiet" type="button" hidden>Все даты</button>
       </div>
       <div id="planned" class="cards"></div>
     </section>
+    <!-- Конструктор открывается через нижнюю навигацию или кнопку создания и содержит отдельную форму. -->
     <section id="builder" aria-labelledby="create-title" hidden>
       <div class="section-head"><h2 id="create-title">Конструктор</h2></div>
       <form id="plan-form" class="builder-form">
+        <!-- Эти поля дают форме название и дату. required включает встроенную проверку браузера при отправке. -->
         <div class="card builder-details">
           <label>Название тренировки<input name="name" maxlength="60" placeholder="Например, верх тела" required></label>
           <label>Дата<input name="day" type="date" required></label>
         </div>
+        <!-- Список отображает выбранные упражнения в порядке выполнения. Счётчик и подсказка обновляются вместе с ним. -->
         <div class="card">
           <div class="section-head builder-selected-heading">
             <h3>В тренировке</h3>
@@ -62,12 +74,14 @@
           </div>
           <p id="selected-empty" class="muted">Добавь упражнения из базы или впиши свои.</p>
           <ol id="selected-exercises" class="selected-exercises"></ol>
+          <!-- Отдельное поле принимает своё название. type="button" позволяет добавить упражнение без сохранения всей тренировки. -->
           <label class="builder-custom">Своё упражнение
             <input id="custom-exercise" maxlength="60" placeholder="Название упражнения" autocomplete="off">
           </label>
           <button id="add-custom" type="button" class="quiet" disabled>＋ Добавить своё</button>
           <p id="exercise-error" class="form-error" role="alert"></p>
         </div>
+        <!-- Раздел каталога состоит из поля поиска и контейнера, в который JavaScript вставляет группы упражнений. -->
         <div class="card">
           <h3>База упражнений</h3>
           <label class="builder-search">Поиск по базе
@@ -75,10 +89,12 @@
           </label>
           <div id="catalog" class="catalog"></div>
         </div>
+        <!-- Сюда выводятся ошибки сохранения плана. Кнопка submit отправляет все данные конструктора одним действием. -->
         <p id="plan-error" class="form-error" role="alert" data-save-error></p>
         <button id="save-workout" class="primary" type="submit" disabled>Сохранить в план</button>
       </form>
     </section>
+    <!-- В историю попадают карточки завершённых тренировок. Кнопка рядом открывает диалог подготовки отчёта. -->
     <section id="history" aria-labelledby="history-title" hidden>
       <div class="section-head">
         <h2 id="history-title">Завершённые</h2>
@@ -86,19 +102,23 @@
       </div>
       <div id="completed" class="cards"></div>
     </section>
+    <!-- Раздел прогресса показывает подсказку до появления данных и открывает панель графика после загрузки результатов. -->
     <section id="progress" aria-labelledby="progress-title" hidden>
       <div class="section-head"><h2 id="progress-title">Прогресс</h2></div>
       <p id="progress-empty" class="empty">График появится после первого записанного подхода.</p>
       <article id="progress-panel" class="card" hidden>
+        <!-- Списки позволяют выбрать упражнение и показатель. Варианты заполняются по тому, что записано в истории. -->
         <div class="progress-controls">
           <label>Упражнение<select id="progress-exercise"></select></label>
           <label id="metric-control">Показатель<select id="progress-metric"></select></label>
         </div>
+        <!-- В карточках показываются последний и лучший результаты выбранного показателя. -->
         <div class="progress-metrics">
           <div><p class="muted">Последний результат</p><strong id="progress-latest"></strong></div>
           <div><p class="muted">Личный рекорд</p><strong id="progress-best"></strong></div>
         </div>
         <p id="metric-note" class="muted"></p>
+        <!-- Canvas рисует график, а две подписи задают его диапазон. Список по датам даёт те же результаты в текстовом виде. -->
         <div class="chart">
           <canvas id="progress-chart" aria-hidden="true"></canvas>
           <div class="chart-range muted"><span id="chart-start"></span><span id="chart-end"></span></div>
@@ -107,6 +127,7 @@
       </article>
     </section>
   </main>
+  <!-- Нижняя навигация связывает кнопки с ID секций через data-view. aria-pressed отражает активный раздел. -->
   <nav aria-label="Разделы дневника">
     <button type="button" data-view="plan" aria-pressed="true">План</button>
     <button type="button" data-view="builder" aria-pressed="false">Конструктор</button>
@@ -114,12 +135,14 @@
     <button type="button" data-view="progress" aria-pressed="false">Прогресс</button>
   </nav>
 
+  <!-- Диалог экспорта открывается поверх истории. Форма запрашивает период и опорную дату, по которой сервер определяет диапазон. -->
   <dialog id="export-dialog" aria-labelledby="export-title">
     <form id="export-form">
       <div class="dialog-head">
         <h2 id="export-title">Экспорт для ИИ</h2>
         <button type="button" class="quiet close" aria-label="Закрыть">×</button>
       </div>
+      <!-- Список задаёт один из трёх периодов, по умолчанию неделю. Для отправки также нужна дата внутри периода. -->
       <div class="export-fields">
         <label>Период
           <select name="period">
@@ -131,9 +154,11 @@
         <label>Дата внутри периода<input name="day" type="date" required></label>
       </div>
       <p class="muted">Неделя начинается в понедельник. В отчёт попадут завершённые тренировки.</p>
+      <!-- Ошибки подготовки выводятся рядом с полями. Блок результата остаётся скрытым до успешного ответа сервера. -->
       <p id="export-error" class="form-error" role="alert"></p>
       <button class="primary" type="submit">Подготовить отчёт</button>
       <div id="export-result" hidden>
+        <!-- Готовый отчёт можно скачать или скопировать. Поле только для чтения показывает Markdown и позволяет выделить его вручную. -->
         <div class="card-actions">
           <a id="download-export" class="primary file-action" download>Скачать .md</a>
           <button id="copy-export" class="quiet" type="button">Копировать текст</button>
@@ -144,12 +169,14 @@
     </form>
   </dialog>
 
+  <!-- Диалог завершения тренировки. Заголовок и группы полей для упражнений добавляет JavaScript по выбранной карточке. -->
   <dialog id="record-dialog" aria-labelledby="record-title">
     <form id="record-form">
       <div class="dialog-head">
         <h2 id="record-title"></h2>
         <button type="button" class="quiet close" aria-label="Закрыть">×</button>
       </div>
+      <!-- Подсказка объясняет, как указать собственный вес или пропустить подход. Кнопка отправки сохраняет введённые результаты. -->
       <p class="muted">Вес 0 кг означает подход с собственным весом. Оба поля пустые — подход пропускается.</p>
       <div id="record-exercises"></div>
       <p class="form-error" role="alert"></p>

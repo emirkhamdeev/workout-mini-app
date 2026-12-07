@@ -1,3 +1,5 @@
+/* Задаём тёмную тему для встроенных элементов и общие цвета через CSS-переменные, чтобы переиспользовать */
+/* их в карточках, кнопках и формах. */
 :root {
   color-scheme: dark;
   --bg: #0a0a0a;
@@ -12,9 +14,13 @@
   color: var(--ink);
 }
 
+/* Включаем рамки и внутренние отступы в расчёт размеров через border-box. Touch-action разрешает жесты */
+/* прокрутки по осям и исключает масштабирование щипком. */
 * { box-sizing: border-box; }
 html, body, dialog, textarea { touch-action: pan-x pan-y; }
 body { margin: 0; isolation: isolate; }
+/* Рисуем фото зала отдельным неподвижным слоем под содержимым. Размываем и затемняем его. Отрицательный */
+/* inset выводит размытые края за экран. */
 body::before {
   content: "";
   position: fixed;
@@ -25,8 +31,14 @@ body::before {
   background-blend-mode: multiply;
   filter: blur(2px);
 }
+/* Принудительно скрываем элементы с hidden, даже если ниже для этих элементов задано отображение через */
+/* grid или flex. */
 [hidden] { display: none !important; }
+/* Ограничиваем ширину основной колонки и оставляем снизу место под фиксированную навигацию и безопасную */
+/* область устройства. */
 main { width: min(100% - 28px, 680px); margin: 0 auto; padding: 18px 0 calc(100px + env(safe-area-inset-bottom)); }
+/* Сбрасываем стандартные поля текста. overflow-wrap позволяет длинным названиям переноситься, а clamp */
+/* меняет размер крупных заголовков в заданных пределах. */
 h1, h2, h3, p { margin: 0; }
 h1, h2, h3, strong, summary { overflow-wrap: anywhere; }
 h1, h2 { font-family: "Arial Black", Arial, system-ui, sans-serif; font-weight: 900; }
@@ -34,6 +46,8 @@ h1 { margin-top: 6px; font-size: clamp(1.42rem, 5.2vw, 3.2rem); line-height: .96
 h2 { font-size: clamp(1.06rem, 4.1vw, 1.53rem); letter-spacing: -.025em; text-transform: uppercase; }
 h3 { font-size: 1.1rem; letter-spacing: -.025em; }
 
+/* Шапка использует две колонки для текста и портрета. Фон блока выводит отдельный фрагмент фотографии */
+/* зала и затемняет его через multiply. */
 .masthead {
   display: grid;
   grid-template-columns: minmax(0, 1fr) clamp(72px, 23vw, 122px);
@@ -47,6 +61,8 @@ h3 { font-size: 1.1rem; letter-spacing: -.025em; }
   background: #515151 url("./gym.jpg") center 55% / cover no-repeat;
   background-blend-mode: multiply;
 }
+/* Позволяем текстовой колонке сжиматься. Портрет занимает правую колонку на две строки, а кнопка */
+/* остаётся прижата к началу своей области. */
 .masthead-title { min-width: 0; }
 .masthead-icon {
   display: block;
@@ -60,6 +76,8 @@ h3 { font-size: 1.1rem; letter-spacing: -.025em; }
 .today-label { color: var(--muted); font-size: .79rem; font-weight: 650; letter-spacing: .025em; }
 .masthead button { justify-self: start; }
 
+/* Фиксируем навигацию внизу и центрируем её горизонтально. env(safe-area-inset-bottom) учитывает область */
+/* системных жестов. */
 nav {
   position: fixed;
   z-index: 1;
@@ -74,20 +92,29 @@ nav {
   background: #080808f5;
   box-shadow: 0 6px 24px #000c;
 }
+/* Делим ширину панели поровну между вкладками. Активную выделяем по aria-pressed, который обновляет */
+/* JavaScript. */
 nav button { flex: 1 1 0; min-width: 0; padding-inline: 3px; background: transparent; color: var(--muted); font-size: clamp(.65rem, 3.2vw, .86rem); overflow-wrap: anywhere; }
 nav button[aria-pressed="true"] { background: var(--accent); color: var(--bg); }
 
+/* Поля и кнопки наследуют шрифт страницы. У кнопок и ссылки-скачивания одинаковая геометрия, прямые углы */
+/* и минимальная высота. */
 button, input, select, textarea { font: inherit; }
 button, .file-action { min-height: 42px; padding: 9px 13px; border: 1px solid transparent; border-radius: 0; font-size: .86rem; font-weight: 750; cursor: pointer; }
+/* Ослабляем вид отключённых кнопок. При навигации с клавиатуры focus-visible обводит активный элемент */
+/* контрастной рамкой. */
 button:disabled { opacity: .48; cursor: default; }
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
+/* Светлая primary обозначает основное действие. Тёмная quiet используется для второстепенных кнопок. */
 .primary { color: var(--bg); background: var(--accent); }
 .primary:not(:disabled):hover { background: #ddd; }
 .quiet { color: var(--ink); background: var(--ctrl); border-color: var(--line); }
 .quiet:not(:disabled):hover { background: #303030; }
+/* Заголовок секции и кнопку размещаем по краям строки. Карточки идут сеткой, а пустые списки и статус */
+/* используют общий фон карточек. */
 .section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 11px; }
 .section-head > button { flex-shrink: 0; }
 .date-filter { margin-top: 16px; }
@@ -96,16 +123,22 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .empty { color: var(--muted); border-style: dashed; }
 #status:not(:empty) { margin: -7px 0 15px; padding: 8px; background: var(--surface); }
 
+/* Ставим названия и кнопки управления в одну строку через flex. Заголовки календаря и карточек разносим */
+/* по краям. */
 .calendar-head, .month-controls, .calendar-key, .workout-heading, .card-actions { display: flex; align-items: center; gap: 8px; }
 .calendar-head, .workout-heading { justify-content: space-between; }
 .calendar-head h3 { text-transform: capitalize; }
 .month-controls button { min-width: 38px; min-height: 38px; padding: 2px 8px; font-size: 1.25rem; }
+/* Используем семь равных колонок для подписей и дней. Высота кнопок оставляет место под точки внизу. */
 .calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; text-align: center; }
 .weekdays { margin: 12px 0 5px; color: var(--muted); font-size: .77rem; }
 .calendar-day { position: relative; min-width: 0; min-height: 41px; padding: 5px 0 12px; background: #1d1d1d; color: var(--ink); }
+/* Рамка отмечает сегодняшнюю дату, светлый фон — выбранную. Состояния берём из ARIA-атрибутов кнопки. */
 .calendar-day:not([aria-pressed="true"]):hover { background: #303030; }
 .calendar-day[aria-current="date"] { border-color: var(--accent); }
 .calendar-day[aria-pressed="true"] { background: var(--accent); color: var(--bg); }
+/* Точки и легенда используют одинаковые метки: контур для плана, заливку для завершённой тренировки. На */
+/* выбранном дне цвета точек меняются для контраста. */
 .calendar-marks { position: absolute; inset: auto 0 5px; display: flex; gap: 3px; justify-content: center; }
 .calendar-marks span, .calendar-key span::before { width: 5px; height: 5px; }
 .planned-mark, .planned-key::before { border: 1px solid var(--ink); background: transparent; }
@@ -116,25 +149,37 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .calendar-key span { display: flex; align-items: center; gap: 5px; }
 .calendar-key span::before { content: ""; }
 
+/* Подпись даты и статус тренировки оформляем отдельно. Статус завершённой тренировки получает светлую */
+/* заливку. */
 .workout-heading { margin-bottom: 7px; }
 .date { color: var(--muted); font-size: .79rem; font-weight: 650; }
 .badge { flex-shrink: 0; color: var(--ink); border: 1px solid var(--line); font-size: .71rem; font-weight: 700; padding: 4px 7px; }
 .badge.done { color: var(--bg); background: var(--ink); border-color: var(--ink); }
+/* Располагаем название и результат упражнения по краям строки, разрешая перенос. Кнопки карточки тоже */
+/* могут переноситься на следующую строку. */
 .exercise-list { list-style: none; padding: 0; margin: 10px 0 0; }
 .exercise-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 8px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 .card-actions { flex-wrap: wrap; margin-top: 6px; }
 .muted, #status { color: var(--muted); font-size: .85rem; }
 
+/* Раскладываем выбор метрик, результаты и поля экспорта по двум колонкам. Когда поле метрики скрыто, */
+/* выбор упражнения занимает всю ширину. */
 .progress-controls, .progress-metrics, .export-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
 .progress-controls label:first-child:has(+ [hidden]) { grid-column: 1 / -1; }
+/* Выделяем последний результат и рекорд на отдельном фоне. Размер чисел подстраивается под ширину */
+/* экрана. */
 .progress-metrics { margin: 14px 0 10px; }
 .progress-metrics div { padding: 10px; background: #1d1d1d; border-left: 2px solid var(--accent); }
 .progress-metrics strong { margin-top: 4px; display: block; font-size: clamp(1.02rem, 4vw, 1.35rem); }
+/* У графика фиксированная высота в CSS и ширина по контейнеру. JavaScript рассчитывает внутренний размер */
+/* canvas при рисовании. */
 .chart { margin: 14px 0; padding: 8px; background: #111; border: 1px solid var(--line); }
 .chart canvas { display: block; width: 100%; height: 160px; }
 .chart-range { display: flex; justify-content: space-between; gap: 10px; padding-top: 6px; }
 summary { font-size: .88rem; font-weight: 650; cursor: pointer; }
 
+/* Ограничиваем ширину и высоту диалога. dvh учитывает текущую видимую высоту мобильного браузера, vh */
+/* служит запасным вариантом. */
 dialog {
   width: min(100% - 22px, 550px);
   max-height: 88vh;
@@ -145,10 +190,14 @@ dialog {
   border: 1px solid #777;
   border-top: 4px solid var(--ink);
 }
+/* Затемняем страницу под диалогом. Форму, группы подходов и предпросмотр выстраиваем вертикально с */
+/* одинаковыми отступами. */
 dialog::backdrop { background: #000b; }
 dialog form, #record-exercises, #export-result { display: grid; gap: 11px; }
 .dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .close { font-size: 1.2rem; }
+/* Размещаем подпись над полем и задаём контролам общий фон и рамку. min-width: 0 разрешает полям */
+/* сжиматься внутри сетки. */
 label { display: grid; gap: 5px; min-width: 0; font-size: .89rem; }
 input:not([type="checkbox"]), select, textarea {
   min-height: 43px;
@@ -160,24 +209,35 @@ input:not([type="checkbox"]), select, textarea {
   border-radius: 0;
   padding: 8px 10px;
 }
+/* В предпросмотре Markdown используем моноширинный шрифт и разрешаем менять высоту. Ссылку для */
+/* скачивания оформляем как кнопку. */
 textarea { font: .82rem/1.5 ui-monospace, monospace; resize: vertical; }
 .file-action { display: inline-flex; align-items: center; text-decoration: none; }
 input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent); }
+/* Каждое упражнение в диалоге получает рамку вокруг группы полей и название в legend. */
 fieldset { min-width: 0; margin: 0; border: 1px solid var(--line); padding: 10px; }
 legend { padding: 0 4px; overflow-wrap: anywhere; font-size: .91rem; font-weight: 650; }
+/* Форма конструктора идёт сеткой. Для названия выделяем больше места, чем для даты, через отношение */
+/* ширин 3 к 2. */
 .builder-form, .builder-details { display: grid; gap: 10px; }
 .builder-details { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
 .builder-selected-heading { margin-bottom: 6px; }
 .builder-custom, .builder-search { margin: 12px 0 7px; }
+/* Показываем выбранное в нумерованном списке. Длинные названия переносятся, а кнопки перестановки и */
+/* удаления остаются доступны. */
 .selected-exercises { padding-inline-start: 22px; margin: 6px 0; }
 .selected-exercises li { min-height: 42px; padding: 5px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 .selected-exercises li > span { display: inline-block; max-width: 100%; padding: 4px 0; }
 .exercise-order { display: flex; gap: 4px; flex-wrap: wrap; }
 .exercise-order button { min-width: 42px; padding: 4px; font-size: 1rem; }
+/* Каталог содержит сворачиваемые группы. Внутри группы варианты идут списком, а summary служит */
+/* заголовком и кнопкой раскрытия. */
 .catalog { display: grid; gap: 5px; }
 .catalog-group { border: 1px solid var(--line); background: #101010; }
 .catalog-group summary { display: list-item; padding: 11px 9px; }
 .catalog-items { display: grid; gap: 1px; border-top: 1px solid var(--line); }
+/* В строке выбора название и отметка стоят по краям. Выбранные упражнения выделяются светлым фоном по */
+/* aria-pressed. */
 .catalog-choice {
   display: flex;
   justify-content: space-between;
@@ -191,13 +251,16 @@ legend { padding: 0 4px; overflow-wrap: anywhere; font-size: .91rem; font-weight
 .catalog-choice[aria-pressed="true"] { color: var(--bg); background: var(--accent); }
 .choice-mark { flex: 0 0 1em; text-align: center; font-size: 1rem; }
 #exercise-error:not(:empty) { margin-top: 8px; }
+/* Внутри упражнения подходы идут вертикально. Номер, вес и повторения занимают три колонки одной строки. */
 .exercise-group { display: grid; gap: 8px; }
 .exercise-group > button { justify-self: start; }
 .set-row { display: grid; grid-template-columns: auto 1fr 1fr; gap: 8px; align-items: end; }
 .set-number { padding: 10px 1px; }
+/* Сообщения формы получают рамку слева. Пустые блоки скрываем, чтобы они не занимали место. */
 .form-error { border-left: 3px solid var(--ink); padding-left: 8px; }
 .form-error:empty, #export-status:empty { display: none; }
 
+/* На экранах до 360 пикселей уменьшаем поля и переводим формы в одну колонку. */
 @media (max-width: 360px) {
   main, nav { width: calc(100% - 20px); }
   .card, .calendar { padding: 11px; }
@@ -205,6 +268,8 @@ legend { padding: 0 4px; overflow-wrap: anywhere; font-size: .91rem; font-weight
   .section-head > button { padding-left: 7px; padding-right: 7px; font-size: .8rem; }
 }
 
+/* Для устройств с неточным указателем увеличиваем размер шрифта в полях и высоту основных кнопок */
+/* каталога. */
 @media (pointer: coarse) {
   input:not([type="checkbox"]), select, textarea { font-size: 16px; }
   .catalog-choice, .catalog-group summary, .exercise-order button { min-height: 44px; }
