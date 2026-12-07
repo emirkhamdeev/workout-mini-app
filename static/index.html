@@ -4,11 +4,9 @@
   <!-- Задаём UTF-8 для кириллицы и ширину области просмотра по ширине экрана. viewport-fit позволяет CSS учитывать безопасные отступы устройства. -->
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <!-- Цвет темы и заголовок использует браузер. Ссылки ниже задают иконки для вкладки и домашнего экрана. -->
-  <meta name="theme-color" content="#0a0a0a">
+  <!-- Браузер использует белый цвет темы и название дневника. -->
+  <meta name="theme-color" content="#ffffff">
   <title>Дневник тренировок</title>
-  <link rel="icon" href="./mentzer-icon.jpg" type="image/jpeg">
-  <link rel="apple-touch-icon" href="./mentzer-icon.jpg">
   <!-- Подключаем стили, асинхронно загружаем SDK Telegram и запускаем app.js после разбора HTML через defer. -->
   <link rel="stylesheet" href="./style.css">
   <script id="telegram-sdk" async src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -16,14 +14,10 @@
 </head>
 <body>
   <main>
-    <!-- Шапка показывает название, дату из ответа сервера и портрет. Кнопка демоданных начинает работать после загрузки состояния. -->
-    <header class="masthead">
-      <div class="masthead-title">
-        <p id="today-label" class="today-label"></p>
-        <h1>Дневник тренировок</h1>
-      </div>
-      <img class="masthead-icon" src="./mentzer-icon.jpg" alt="Майк Ментцер" width="384" height="384">
-      <button id="demo" class="quiet" type="button" disabled>Загрузить пример</button>
+    <!-- JavaScript подставляет дату из ответа сервера под заголовком дневника. -->
+    <header class="page-heading">
+      <h1>Дневник тренировок</h1>
+      <p id="today-label" class="today-label"></p>
     </header>
     <!-- Строка для сообщений о загрузке, сохранении и ошибках. aria-live позволяет озвучивать изменения без перевода фокуса. -->
     <p id="status" role="status" aria-live="polite"></p>

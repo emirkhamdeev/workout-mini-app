@@ -11,7 +11,6 @@ const recordForm = byId("record-form");
 const exportForm = byId("export-form");
 const exportPreview = byId("export-preview");
 const exportLink = byId("download-export");
-const demoButton = byId("demo");
 const createButton = byId("new-workout");
 const tabs = document.querySelectorAll("[data-view]");
 // Форматируем даты для календаря и подписей в русской локали. UTC сохраняет дату при форматировании
@@ -132,15 +131,12 @@ function render() {
   renderCalendar();
   renderPlan();
   renderProgress();
-  // Разблокируем действия после загрузки. У формы подставляем сегодняшнюю дату только в пустое поле и
-  // скрываем кнопку примера при наличии демозаписей.
+  // Разблокируем действия после загрузки. Подставляем сегодняшнюю дату, если поле формы пустое.
   createButton.disabled = false;
   byId("save-workout").disabled = false;
   byId("add-custom").disabled = false;
   if (!planForm.elements.day.value) planForm.elements.day.value = state.today;
   renderCatalog();
-  demoButton.hidden = state.workouts.some((workout) => workout.demo);
-  demoButton.disabled = false;
 }
 
 // Строим календарь видимого месяца. Сначала собираем по каждой дате признаки запланированных и
@@ -307,10 +303,10 @@ function paintProgress() {
   const left = 44;
   const right = width - 12;
   const y = (value) => 12 + (top - value) / (top - bottom) * (height - 24);
-  // Рисуем три горизонтальные линии сетки с числовыми подписями.
+  // На белом фоне рисуем светло-серые линии сетки и чёрные числовые подписи.
   ctx.font = "11px system-ui";
-  ctx.fillStyle = "#cecece";
-  ctx.strokeStyle = "#525252";
+  ctx.fillStyle = "#000";
+  ctx.strokeStyle = "#ccc";
   for (const value of [top, (top + bottom) / 2, bottom]) {
     ctx.fillText(numberFormat.format(value), 2, y(value) + 4, left - 6);
     ctx.beginPath();
@@ -324,14 +320,14 @@ function paintProgress() {
     span ? left + (parseDay(date).getTime() - first) / span * (right - left) : (left + right) / 2,
     y(value),
   ]);
-  // Проводим линию между точками, затем рисуем кружок в каждом месте записи.
+  // Соединяем результаты чёрной линией и рисуем кружок в каждой точке.
   ctx.beginPath();
   coordinates.forEach(([x, value], i) => i ? ctx.lineTo(x, value) : ctx.moveTo(x, value));
-  ctx.strokeStyle = "#ffffff";
+  ctx.strokeStyle = "#000";
   ctx.lineWidth = 2.5;
   ctx.lineJoin = "round";
   ctx.stroke();
-  ctx.fillStyle = "#ffffff";
+  ctx.fillStyle = "#000";
   for (const [x, value] of coordinates) {
     ctx.beginPath();
     ctx.arc(x, value, 4, 0, Math.PI * 2);
@@ -793,22 +789,6 @@ byId("clear-day").addEventListener("click", () => {
 byId("progress-exercise").addEventListener("change", renderSeries);
 byId("progress-metric").addEventListener("change", renderSeries);
 window.addEventListener("resize", paintProgress);
-// Запрашиваем загрузку примера и после ответа показываем текущий день. Если запрос завершился ошибкой,
-// возвращаем возможность нажать кнопку.
-demoButton.addEventListener("click", async () => {
-  demoButton.disabled = true;
-  const status = byId("status");
-  try {
-    state = await request("demo", {});
-    selectedDay = state.today;
-    showMonth(state.today);
-    render();
-    status.textContent = "Пример добавлен. Результаты уже видны в разделе «Прогресс».";
-  } catch (error) {
-    status.textContent = error.message;
-    demoButton.disabled = false;
-  }
-});
 
 // При запуске получаем ID профиля из localStorage. Если его ещё нет, генерируем UUID и сохраняем для
 // следующих открытий в том же хранилище.

@@ -1,14 +1,12 @@
-/* Задаём тёмную тему для встроенных элементов и общие цвета через CSS-переменные, чтобы переиспользовать */
-/* их в карточках, кнопках и формах. */
+/* Задаём светлую тему и общие цвета для фона, текста, рамок и кнопок. */
 :root {
-  color-scheme: dark;
-  --bg: #0a0a0a;
-  --surface: #0b0b0bea;
-  --ink: #f5f5f5;
-  --muted: #c4c4c4;
-  --line: #595959;
-  --accent: #fff;
-  --ctrl: #191919;
+  color-scheme: light;
+  --bg: #fff;
+  --ink: #000;
+  --muted: #444;
+  --line: #767676;
+  --accent: #000;
+  --hover: #eee;
   font-family: system-ui, -apple-system, sans-serif;
   background: var(--bg);
   color: var(--ink);
@@ -18,19 +16,7 @@
 /* прокрутки по осям и исключает масштабирование щипком. */
 * { box-sizing: border-box; }
 html, body, dialog, textarea { touch-action: pan-x pan-y; }
-body { margin: 0; isolation: isolate; }
-/* Рисуем фото зала отдельным неподвижным слоем под содержимым. Размываем и затемняем его. Отрицательный */
-/* inset выводит размытые края за экран. */
-body::before {
-  content: "";
-  position: fixed;
-  z-index: -1;
-  inset: -10px;
-  pointer-events: none;
-  background: #8c8c8c url("./gym.jpg") 52% center / cover no-repeat;
-  background-blend-mode: multiply;
-  filter: blur(2px);
-}
+body { margin: 0; }
 /* Принудительно скрываем элементы с hidden, даже если ниже для этих элементов задано отображение через */
 /* grid или flex. */
 [hidden] { display: none !important; }
@@ -46,35 +32,9 @@ h1 { margin-top: 6px; font-size: clamp(1.42rem, 5.2vw, 3.2rem); line-height: .96
 h2 { font-size: clamp(1.06rem, 4.1vw, 1.53rem); letter-spacing: -.025em; text-transform: uppercase; }
 h3 { font-size: 1.1rem; letter-spacing: -.025em; }
 
-/* Шапка использует две колонки для текста и портрета. Фон блока выводит отдельный фрагмент фотографии */
-/* зала и затемняет его через multiply. */
-.masthead {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(72px, 23vw, 122px);
-  align-items: center;
-  gap: 12px 16px;
-  min-height: 146px;
-  margin-bottom: 20px;
-  padding: clamp(12px, 4vw, 26px);
-  border: 1px solid var(--line);
-  border-top: 5px solid var(--ink);
-  background: #515151 url("./gym.jpg") center 55% / cover no-repeat;
-  background-blend-mode: multiply;
-}
-/* Позволяем текстовой колонке сжиматься. Портрет занимает правую колонку на две строки, а кнопка */
-/* остаётся прижата к началу своей области. */
-.masthead-title { min-width: 0; }
-.masthead-icon {
-  display: block;
-  width: 100%;
-  height: auto;
-  grid-column: 2;
-  grid-row: 1 / span 2;
-  border: 1px solid #797979;
-  filter: grayscale(1);
-}
-.today-label { color: var(--muted); font-size: .79rem; font-weight: 650; letter-spacing: .025em; }
-.masthead button { justify-self: start; }
+/* Оставляем между заголовком и планом свободное место, а дату выводим мелким текстом. */
+.page-heading { margin-bottom: 20px; }
+.today-label { margin-top: 6px; color: var(--muted); font-size: .79rem; }
 
 /* Фиксируем навигацию внизу и центрируем её горизонтально. env(safe-area-inset-bottom) учитывает область */
 /* системных жестов. */
@@ -88,9 +48,8 @@ nav {
   display: flex;
   gap: 1px;
   padding: 3px;
-  border: 1px solid #777;
-  background: #080808f5;
-  box-shadow: 0 6px 24px #000c;
+  border: 1px solid var(--line);
+  background: var(--bg);
 }
 /* Делим ширину панели поровну между вкладками. Активную выделяем по aria-pressed, который обновляет */
 /* JavaScript. */
@@ -108,20 +67,20 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
-/* Светлая primary обозначает основное действие. Тёмная quiet используется для второстепенных кнопок. */
+/* Основная кнопка чёрная с белым текстом. У второстепенной кнопки белый фон и рамка. */
 .primary { color: var(--bg); background: var(--accent); }
-.primary:not(:disabled):hover { background: #ddd; }
-.quiet { color: var(--ink); background: var(--ctrl); border-color: var(--line); }
-.quiet:not(:disabled):hover { background: #303030; }
+.primary:not(:disabled):hover { background: #333; }
+.quiet { color: var(--ink); background: var(--bg); border-color: var(--line); }
+.quiet:not(:disabled):hover { background: var(--hover); }
 /* Заголовок секции и кнопку размещаем по краям строки. Карточки идут сеткой, а пустые списки и статус */
 /* используют общий фон карточек. */
 .section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 11px; }
 .section-head > button { flex-shrink: 0; }
 .date-filter { margin-top: 16px; }
 .cards { display: grid; gap: 9px; }
-.card, .empty, .calendar { border: 1px solid var(--line); padding: 14px; background: var(--surface); }
+.card, .empty, .calendar { border: 1px solid var(--line); padding: 14px; background: var(--bg); }
 .empty { color: var(--muted); border-style: dashed; }
-#status:not(:empty) { margin: -7px 0 15px; padding: 8px; background: var(--surface); }
+#status:not(:empty) { margin: -7px 0 15px; padding: 8px; background: var(--bg); }
 
 /* Ставим названия и кнопки управления в одну строку через flex. Заголовки календаря и карточек разносим */
 /* по краям. */
@@ -132,9 +91,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 /* Используем семь равных колонок для подписей и дней. Высота кнопок оставляет место под точки внизу. */
 .calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; text-align: center; }
 .weekdays { margin: 12px 0 5px; color: var(--muted); font-size: .77rem; }
-.calendar-day { position: relative; min-width: 0; min-height: 41px; padding: 5px 0 12px; background: #1d1d1d; color: var(--ink); }
-/* Рамка отмечает сегодняшнюю дату, светлый фон — выбранную. Состояния берём из ARIA-атрибутов кнопки. */
-.calendar-day:not([aria-pressed="true"]):hover { background: #303030; }
+.calendar-day { position: relative; min-width: 0; min-height: 41px; padding: 5px 0 12px; background: var(--bg); color: var(--ink); }
+/* Рамка отмечает сегодняшнюю дату, чёрный фон — выбранную. Состояния берём из ARIA-атрибутов кнопки. */
+.calendar-day:not([aria-pressed="true"]):hover { background: var(--hover); }
 .calendar-day[aria-current="date"] { border-color: var(--accent); }
 .calendar-day[aria-pressed="true"] { background: var(--accent); color: var(--bg); }
 /* Точки и легенда используют одинаковые метки: контур для плана, заливку для завершённой тренировки. На */
@@ -149,8 +108,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .calendar-key span { display: flex; align-items: center; gap: 5px; }
 .calendar-key span::before { content: ""; }
 
-/* Подпись даты и статус тренировки оформляем отдельно. Статус завершённой тренировки получает светлую */
-/* заливку. */
+/* Подпись даты и статус оформляем отдельно. Завершённую тренировку отмечаем статусом с чёрной заливкой. */
 .workout-heading { margin-bottom: 7px; }
 .date { color: var(--muted); font-size: .79rem; font-weight: 650; }
 .badge { flex-shrink: 0; color: var(--ink); border: 1px solid var(--line); font-size: .71rem; font-weight: 700; padding: 4px 7px; }
@@ -166,14 +124,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 /* выбор упражнения занимает всю ширину. */
 .progress-controls, .progress-metrics, .export-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
 .progress-controls label:first-child:has(+ [hidden]) { grid-column: 1 / -1; }
-/* Выделяем последний результат и рекорд на отдельном фоне. Размер чисел подстраивается под ширину */
-/* экрана. */
+/* Выделяем последний результат и рекорд вертикальной линией. Размер чисел зависит от ширины экрана. */
 .progress-metrics { margin: 14px 0 10px; }
-.progress-metrics div { padding: 10px; background: #1d1d1d; border-left: 2px solid var(--accent); }
+.progress-metrics div { padding: 10px; border-left: 2px solid var(--accent); }
 .progress-metrics strong { margin-top: 4px; display: block; font-size: clamp(1.02rem, 4vw, 1.35rem); }
 /* У графика фиксированная высота в CSS и ширина по контейнеру. JavaScript рассчитывает внутренний размер */
 /* canvas при рисовании. */
-.chart { margin: 14px 0; padding: 8px; background: #111; border: 1px solid var(--line); }
+.chart { margin: 14px 0; padding: 8px; background: var(--bg); border: 1px solid var(--line); }
 .chart canvas { display: block; width: 100%; height: 160px; }
 .chart-range { display: flex; justify-content: space-between; gap: 10px; padding-top: 6px; }
 summary { font-size: .88rem; font-weight: 650; cursor: pointer; }
@@ -186,13 +143,12 @@ dialog {
   max-height: 88dvh;
   padding: 15px;
   color: var(--ink);
-  background: #101010;
-  border: 1px solid #777;
-  border-top: 4px solid var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
 }
 /* Затемняем страницу под диалогом. Форму, группы подходов и предпросмотр выстраиваем вертикально с */
 /* одинаковыми отступами. */
-dialog::backdrop { background: #000b; }
+dialog::backdrop { background: #0004; }
 dialog form, #record-exercises, #export-result { display: grid; gap: 11px; }
 .dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .close { font-size: 1.2rem; }
@@ -204,7 +160,7 @@ input:not([type="checkbox"]), select, textarea {
   min-width: 0;
   width: 100%;
   color: var(--ink);
-  background: var(--ctrl);
+  background: var(--bg);
   border: 1px solid var(--line);
   border-radius: 0;
   padding: 8px 10px;
@@ -233,18 +189,17 @@ legend { padding: 0 4px; overflow-wrap: anywhere; font-size: .91rem; font-weight
 /* Каталог содержит сворачиваемые группы. Внутри группы варианты идут списком, а summary служит */
 /* заголовком и кнопкой раскрытия. */
 .catalog { display: grid; gap: 5px; }
-.catalog-group { border: 1px solid var(--line); background: #101010; }
+.catalog-group { border: 1px solid var(--line); }
 .catalog-group summary { display: list-item; padding: 11px 9px; }
 .catalog-items { display: grid; gap: 1px; border-top: 1px solid var(--line); }
-/* В строке выбора название и отметка стоят по краям. Выбранные упражнения выделяются светлым фоном по */
-/* aria-pressed. */
+/* Название и отметка стоят по краям строки. Выбранное упражнение получает чёрный фон по aria-pressed. */
 .catalog-choice {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 8px;
   color: var(--ink);
-  background: #181818;
+  background: var(--bg);
   text-align: left;
 }
 .catalog-choice span:first-child { overflow-wrap: anywhere; }
